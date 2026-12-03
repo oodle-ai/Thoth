@@ -17,6 +17,9 @@ function run(executable, args = []) {
   });
 }
 
+// The pre step gave up and undid its setup, so there is nothing to shut down.
+if (process.env.STATE_skipped == 'true') process.exit(0);
+
 run('/bin/sh', [ '-e', __dirname + '/shutdown.sh' ])
   .then(() => process.exit(0))
   .catch(err => {
