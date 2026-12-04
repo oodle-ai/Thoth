@@ -25,5 +25,18 @@ if ! type otel.sh 2> /dev/null; then
       curl --fail -L -s -H "Authorization: Bearer $INPUT_GITHUB_TOKEN" "${GITHUB_API_URL:-https://api.github.com}"/repos/"$GITHUB_ACTION_REPOSITORY"/releases/latest | jq '.assets[] | select(.name | endswith(".deb")) | .url' -r | xargs -0 -I '{}' wget --header "Authorization: Bearer $INPUT_GITHUB_TOKEN" --header 'Accept: application/octet-stream' -O /tmp/package.deb '{}'
       sudo -E -H eatmydata apt-get install -y /tmp/package.deb
       rm /tmp/package.deb
-    ) || ( echo ::warning::'Cannot find any release in repository, falling back to root repository' >&2 && wget -O - https://raw.githubusercontent.com/plengauer/Thoth/main/INSTALL.sh | sh -e )
+    ) || (
+      # This fork publishes no releases, so every job installs from the
+      # root repository. Install a pinned version, not the latest one: the
+      # scripts in this fork are older than the root repository, and a new
+      # root release can make this step hang until the job times out.
+      echo ::warning::'Cannot find any release in repository, falling back to root repository' >&2
+      root_version=5.67.0
+      root_package=/tmp/opentelemetry-shell.deb
+      root_url=https://github.com/plengauer/Thoth/releases/download/v"$root_version"
+      wget -O "$root_package" "$root_url"/opentelemetry-shell_"$root_version"_"$(dpkg --print-architecture)".deb \
+        || wget -O "$root_package" "$root_url"/opentelemetry-shell_"$root_version"_all.deb
+      sudo -E -H eatmydata apt-get install -y "$root_package"
+      rm "$root_package"
+    )
 fi
